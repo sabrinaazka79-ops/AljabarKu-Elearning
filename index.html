@@ -1945,7 +1945,7 @@ function vGuruLkpd(){
               ${t.stimulus?`<div style="font-size:12.5px;color:var(--text-3);margin-top:5px">💡 ${esc(t.stimulus)}</div>`:''}
               ${soalTahap(t).map((q,j)=>`<div class="row" style="gap:7px;margin-top:7px;align-items:flex-start;flex-wrap:nowrap">
                 <span class="badge b-mute" style="white-space:nowrap">Soal ${j+1}</span>
-                <span style="font-size:13px;flex:1;color:var(--text-2)">${esc(q.teks||'(satu kolom jawaban, tanpa teks soal)')}</span>
+                <span style="font-size:13px;flex:1;color:var(--text-2)">${esc(q.teks||'(satu kolom jawaban, tanpa teks soal)')}${q.petunjuk?` <i style="color:var(--text-3)">💡 ${esc(q.petunjuk)}</i>`:''}</span>
                 <span class="badge b-info" style="white-space:nowrap">${esc(JT_LKPD[q.jtipe]||'')}</span></div>`).join('')}
             </div>`).join('')}
           </div>
@@ -1996,8 +1996,8 @@ function htmlDaftar(txt){
   return `<ol style="margin:4px 0 0;padding-left:20px">${a.map(x=>`<li style="margin-bottom:3px">${esc(x)}</li>`).join('')}</ol>`;
 }
 function soalTahap(t){
-  if(Array.isArray(t.soal) && t.soal.length) return t.soal.map(s=>({id:s.id, teks:s.teks||'', jtipe:s.jtipe||'teks', opsi:s.opsi||[]}));
-  return [{id:t.kode, teks:'', jtipe:t.jtipe||'teks', opsi:t.opsi||[]}];
+  if(Array.isArray(t.soal) && t.soal.length) return t.soal.map(s=>({id:s.id, teks:s.teks||'', petunjuk:s.petunjuk||'', jtipe:s.jtipe||'teks', opsi:s.opsi||[]}))
+  return [{id:t.kode, teks:'', petunjuk:'', jtipe:t.jtipe||'teks', opsi:t.opsi||[]}]; 
 }
 function terisiSoal(k, s){
   const j = String((k.jawaban||{})[s.id]||'').trim();
@@ -2198,10 +2198,10 @@ function kartuNilaiLkpd(k, L){
 }
 function formLkpd(id){
   const L = id? DB.lkpd.find(x=>x.id===id) : null;
-  const buatSoal = ()=>({id:uid('q'), teks:'', jtipe:'teks', opsi:[]});
+  const buatSoal = ()=>({id:uid('q'), teks:'', petunjuk:'', jtipe:'teks', opsi:[]});
   const tahap = L
     ? L.tahap.map(t=>({kode:t.kode, nama:t.nama||'', instruksi:t.instruksi||'', stimulus:t.stimulus||'',
-        soal:soalTahap(t).map(q=>({id:q.id, teks:q.teks||'', jtipe:q.jtipe||'teks', opsi:(q.opsi||[]).slice()}))}))
+    soal:soalTahap(t).map(q=>({id:q.id, teks:q.teks||'', petunjuk:q.petunjuk||'', jtipe:q.jtipe||'teks', opsi:(q.opsi||[]).slice()}))})) 
     : [{kode:uid('th'), nama:'Orientasi Masalah', instruksi:'', stimulus:'', soal:[buatSoal()]}];
   const SARAN = ['Orientasi Masalah','Eksplorasi','Konstruksi Konsep','Presentasi & Diskusi','Refleksi','Latihan Terbimbing','Kesimpulan'];
 
@@ -2230,6 +2230,8 @@ function formLkpd(id){
               <button type="button" class="btn btn-sm btn-danger" data-shapus="${i}|${j}" title="Hapus soal ini">✕</button></div>
             <div class="field" style="margin-bottom:9px"><label>Pertanyaan <span style="font-weight:500;color:var(--text-3)">(boleh dikosongkan bila instruksi sudah cukup)</span></label>
               <textarea class="so-teks" data-i="${i}" data-j="${j}" style="min-height:62px" placeholder="Tulis pertanyaan untuk siswa...">${esc(q.teks)}</textarea></div>
+            <div class="field" style="margin-bottom:9px"><label>Petunjuk soal <span style="font-weight:500;color:var(--text-3)">(opsional)</span></label>
+              <input class="so-pet" data-i="${i}" data-j="${j}" type="text" value="${esc(q.petunjuk||'')}" placeholder="Contoh: Ingat, untung = harga jual − harga beli"></div>
             <div class="grid g2" style="gap:0 12px">
               <div class="field" style="margin-bottom:0"><label>Bentuk jawaban siswa</label>
                 <select class="so-jt" data-i="${i}" data-j="${j}">
@@ -2248,6 +2250,7 @@ function formLkpd(id){
     document.querySelectorAll('.th-ins').forEach(e=> tahap[+e.dataset.i].instruksi=e.value);
     document.querySelectorAll('.th-stim').forEach(e=> tahap[+e.dataset.i].stimulus=e.value);
     document.querySelectorAll('.so-teks').forEach(e=> tahap[+e.dataset.i].soal[+e.dataset.j].teks=e.value);
+    document.querySelectorAll('.so-pet').forEach(e=> tahap[+e.dataset.i].soal[+e.dataset.j].petunjuk=e.value);
     document.querySelectorAll('.so-jt').forEach(e=> tahap[+e.dataset.i].soal[+e.dataset.j].jtipe=e.value);
     document.querySelectorAll('.so-opsi').forEach(e=> tahap[+e.dataset.i].soal[+e.dataset.j].opsi=e.value.split('\n').map(x=>x.trim()).filter(Boolean));
   };
@@ -2312,7 +2315,7 @@ function formLkpd(id){
       jamMulai:$('#L-jamMulai').value||'00:00', jamSelesai:$('#L-jamSelesai').value||'23:59',
       petunjuk:pecahBaris($('#L-petunjuk').value),
       tahap: tahap.map(t=>({kode:t.kode, nama:t.nama.trim(), instruksi:t.instruksi.trim(), stimulus:t.stimulus.trim(),
-        soal:t.soal.map(q=>({id:q.id, teks:q.teks.trim(), jtipe:q.jtipe, opsi:q.jtipe==='pg'?q.opsi:[]}))}))
+        soal:t.soal.map(q=>({id:q.id, teks:q.teks.trim(), petunjuk:(q.petunjuk||'').trim(), jtipe:q.jtipe, opsi:q.jtipe==='pg'?q.opsi:[]}))}))
     };
     if(id) Object.assign(L,data);
     else { const nl=Object.assign({id:uid('l'),terbit:false},data); DB.lkpd.push(nl); S.tmp.lkpd=nl.id; }
@@ -2942,6 +2945,7 @@ function vSiswaLkpd(){
             }
             return `<div ${berjudul?'class="q"':''} style="margin-bottom:12px">
               ${berjudul?`<span class="q-num">Soal ${j+1}</span>${q.teks?`<div style="font-weight:600;margin:5px 0 10px;font-size:14.2px;white-space:pre-wrap">${esc(q.teks)}</div>`:''}`:''}
+              ${q.petunjuk?`<div style="font-size:13px;color:var(--text-3);margin:0 0 9px">💡 ${esc(q.petunjuk)}</div>`:''}
               ${isi}</div>`;
           }).join('');
           const info = terkumpul
